@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><title>Private family page</title>
+<style>:root{color-scheme:light}*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f8f8f2;color:#1f211c;font:16px/1.5 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;padding:24px}
+main{width:100%;max-width:360px}h1{font:400 32px/1.2 "Iowan Old Style",Palatino,Georgia,serif;margin:0 0 8px}p{margin:0 0 24px;color:#5d6058}label{display:block;font-weight:600;margin-bottom:6px}
+input[type=password],input[type=text]{width:100%;font:inherit;padding:12px 14px;border:1px solid #b9bab0;border-radius:10px;background:#fff}.show{display:flex;gap:8px;align-items:center;font-weight:400;margin:12px 0 20px}
+button{width:100%;font:inherit;font-weight:600;padding:12px;border:0;border-radius:99px;background:#1f211c;color:#fff;cursor:pointer}button:disabled{opacity:.6;cursor:default}:focus-visible{outline:2px solid #2f7f84;outline-offset:2px}#msg{min-height:24px;margin:14px 0 0;color:#9b2c1f}</style></head>
+<body><main><h1>Family Tree</h1><p>This page is private. Enter the family password to open it.</p>
+<form id="f"><label for="p">Password</label><input id="p" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required autofocus>
+<label class="show"><input id="s" type="checkbox"> Show password</label><button id="b">Open</button><p id="msg" role="alert"></p></form></main>
+<script>(()=>{'use strict';const PART=7400000,$=i=>document.getElementById(i),msg=$('msg');
+if(!window.crypto?.subtle||!window.DecompressionStream){msg.textContent='This browser is too old to open the page. Please update it, or try another one.';$('b').disabled=true;return}
+const open=(k,b)=>crypto.subtle.decrypt({name:'AES-GCM',iv:b.subarray(0,12)},k,b.subarray(12));
+const get=async(u,o)=>{const r=await fetch(u,o);if(!r.ok)throw Error('network');return r};let core;
+$('s').onchange=()=>{$('p').type=$('s').checked?'text':'password'};
+$('f').onsubmit=async e=>{e.preventDefault();$('b').disabled=true;$('b').textContent='Opening…';msg.textContent='';let step='network';
+try{core=core||new Uint8Array(await(await get('core.bin')).arrayBuffer());step='password';
+const base=await crypto.subtle.importKey('raw',new TextEncoder().encode($('p').value.trim().normalize('NFC')),'PBKDF2',false,['deriveKey']);
+const key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:core.subarray(0,16),iterations:600000},base,{name:'AES-GCM',length:256},false,['decrypt']);
+const gz=await open(key,core.subarray(16));step='page';
+const html=await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+const seen=new Map();window.__media=i=>{if(!seen.has(i)){const [c,o,n]=window.__layout[i];const p=(async()=>{const b=new Uint8Array(n);let d=0;while(d<n){const k=Math.floor((o+d)/PART),a=(o+d)%PART,l=Math.min(n-d,PART-a),r=await get(`m${c}-${k}.bin`,{headers:{Range:`bytes=${a}-${a+l-1}`}});let x=new Uint8Array(await r.arrayBuffer());if(r.status!==206)x=x.subarray(a,a+l);if(x.length!==l)throw Error('network');b.set(x,d);d+=l}return URL.createObjectURL(new Blob([await open(key,b)],{type:'image/jpeg'}))})();p.catch(()=>seen.delete(i));seen.set(i,p)}return seen.get(i)};
+document.open();document.write(html);document.close()}
+catch(x){msg.textContent=step==='password'?'That password did not work. Please try again.':step==='network'?'The page could not be downloaded. Check your connection and try again.':'Something went wrong while opening the page. Please reload.';$('b').disabled=false;$('b').textContent='Open';$('p').focus()}}})()</script></body></html>
